@@ -1,0 +1,30 @@
+# 参考实验使用的上游数据、模型和源码。revision 标明各仓库的提交版本。
+[sekai]
+repository = "https://huggingface.co/datasets/Lixsp11/Sekai"
+revision = "3cf08273b01fa2f6c7019f523c9383caf0583ffc"
+archive = "sekai-game-drone.zip"
+member_directory = "sekai-game-drone"
+project = "https://github.com/Lixsp11/sekai-codebase"
+paper = "https://arxiv.org/abs/2506.15675"
+license = "https://github.com/Lixsp11/sekai-codebase/blob/main/LICENSE"
+
+[videox]
+repository = "https://github.com/aigc-apps/VideoX-Fun"
+revision = "7db4beaa19cd70ea4a5eca7d3740c711599bd10a"
+trainer = "scripts/wan2.2_fun/train_control_lora.py"
+trainer_sha256 = "bb241fbc05fa494fdde0a0d194046b3b448ec375827f75a3096c0a8e42080525"
+config = "config/wan2.2/wan_civitai_5b.yaml"
+
+[wan]
+repository = "https://huggingface.co/alibaba-pai/Wan2.2-Fun-5B-Control-Camera"
+revision = "4dde4056e00166c04fe5bebe48ca04575c6c58ea"
+license = "https://huggingface.co/alibaba-pai/Wan2.2-Fun-5B-Control-Camera/blob/4dde4056e00166c04fe5bebe48ca04575c6c58ea/README.md"
+
+[vggt]
+repository = "https://github.com/facebookresearch/vggt"
+revision = "a288dd0f14786c93483e45524328726ab7b1b4ce"
+weights = "https://huggingface.co/facebook/VGGT-1B"
+weights_revision = "860abec7937da0a4c03c41d3c269c366e82abdf9"
+weights_file = "model.pt"
+weights_sha256 = "d15bf50a8615c8225ed48b51ea5cac673d82442ec0309036df555a053253afe0"
+license = "https://huggingface.co/facebook/VGGT-1B/blob/860abec7937da0a4c03c41d3c269c366e82abdf9/README.md"

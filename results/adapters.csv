@@ -1,0 +1,3 @@
+filename,seed,steps,rank,alpha,bytes,sha256
+wan22-camera-s13-240.safetensors,13,240,16,16,137676560,efc0112b8d92c41b21dcb64259cd94ad9447fc3327fe05d8069ad5c9396b996c
+wan22-camera-s42-240.safetensors,42,240,16,16,137676560,2369adc541f75ddc02554cc718e2fcd97afc325e4809d90bd024e94af1a7050f

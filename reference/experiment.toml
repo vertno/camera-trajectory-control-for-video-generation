@@ -1,0 +1,38 @@
+# CIE6004 参考实验使用的配置。数据准备、训练、生成和评分程序默认读取此文件。
+[video]
+width = 1024
+height = 576
+frames = 121
+fps = 24
+source_fps = 30
+# 开发集和测试集共用这句场景描述。各段训练录像的提示词按片段编号记录在 splits.csv 中。
+prompt = "A continuous aerial view of a natural landscape."
+
+[train]
+# 两个种子各自从同一份基座开始训练，对应的适配器记录见 results/adapters.csv。
+seeds = [13, 42]
+steps = 240
+rank = 16
+alpha = 16
+target_modules = ["q", "k", "v", "ffn.0", "ffn.2"]
+# 训练开始时，学习率会在最初五次参数更新中逐渐升到下面设定的值。
+learning_rate = 0.00005
+warmup_steps = 5
+weight_decay = 0.03
+adam_epsilon = 1e-8
+max_grad_norm = 0.05
+batch_size = 1
+gradient_accumulation = 1
+checkpoint_every = 30
+
+[inference]
+# 生成种子决定初始噪声。所有对照视频使用相同的生成种子。
+seed = 101
+steps = 30
+guidance = 6.0
+shift = 5.0
+negative_prompt = ""
+
+[evaluation]
+# 一段生成视频有 121 帧。评分时从第 0 帧开始每隔 3 帧取一次，最后取到第 120 帧。
+frames = 41

@@ -1,0 +1,23 @@
+__pycache__/
+*.py[cod]
+.venv/
+data/
+models/
+runs/
+external/
+*.safetensors
+*.ckpt
+*.bin
+*.zip
+*.tar
+*.tar.gz
+*.pt
+*.pth
+*.mp4
+*.npz
+*.npy
+.env
+.env.*
+
+# 仅收录本项目训练的最终适配器，权重文件通过 Git LFS 分发。
+!results/adapters/*.safetensors
