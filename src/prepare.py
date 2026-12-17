@@ -7,7 +7,7 @@ import subprocess
 import tempfile
 from pathlib import Path
 
-from camera import frame_indices, save_camera_rows, sekai_rows
+from camera import frame_indices, half_distance, read_camera_rows, save_camera_rows, sekai_rows
 from settings import DEFAULT_RECIPE, ROOT, digest, read_toml
 
 
@@ -17,6 +17,10 @@ def prepare_clip(row, raw, work, video, ffmpeg):
     clip = row["clip"]
     if Path(clip).name != clip or not clip or clip in {".", ".."}:
         raise ValueError(f"片段 ID 不能包含路径：{clip}")
+    if row.get("kind") in {"drone", "walking"}:
+        folder = raw / ("sekai-game-" + row["kind"])
+        if folder.is_dir():
+            raw = folder
     movie, poses = raw / (clip + ".mp4"), raw / (clip + ".npz")
     for path, key in [(movie, "video_sha256"), (poses, "pose_sha256")]:
         expected = row.get(key)
@@ -41,10 +45,11 @@ def prepare_clip(row, raw, work, video, ffmpeg):
     selected = "+".join(f"eq(n\\,{i})" for i in indices)
     filters = f"select={selected},scale={width}:{height}:flags=area,setsar=1,settb=expr=1/{fps},setpts=N"
     target = work / (clip + ".mp4")
-    subprocess.run([ffmpeg, "-nostdin", "-v", "error", "-filter_threads", "1", "-threads", "1",
+    threads = str(video.get("encoding_threads", 1))
+    subprocess.run([ffmpeg, "-nostdin", "-v", "error", "-filter_threads", "1", "-threads", threads,
                     "-i", str(movie), "-map", "0:v:0", "-map_metadata", "-1", "-an", "-sn", "-dn",
                     "-vf", filters, "-r", str(fps), "-fps_mode", "cfr", "-frames:v", str(len(rows)),
-                    "-pix_fmt", "yuv420p", "-c:v", "libx264", "-threads", "1", "-crf", "16",
+                    "-pix_fmt", "yuv420p", "-c:v", "libx264", "-threads", threads, "-crf", "16",
                     "-preset", "veryfast", "-movflags", "+faststart", str(target)], check=True)
     decoded = cv2.VideoCapture(str(target))
     try:
@@ -67,18 +72,22 @@ def main():
                         help="原始素材所在的目录。程序按片段编号读取同名的 MP4 录像和 NPZ 相机文件。")
     parser.add_argument("--out", type=Path, required=True,
                         help="为转码视频、首帧、相机轨迹和清单创建的输出目录。须使用新目录。")
-    parser.add_argument("--splits", type=Path, default=ROOT / "reference/splits.csv",
-                        help="选择包含片段编号和分组的 CSV 片单。默认使用 reference/splits.csv。")
+    parser.add_argument("--splits", type=Path, help="覆盖实验配置中的 CSV 片单。")
     parser.add_argument("--recipe", type=Path, default=DEFAULT_RECIPE,
                         help="指定包含画幅、帧数和帧率的 TOML 配置，默认使用 reference/experiment.toml。")
     parser.add_argument("--split", choices=["train", "dev", "test"],
                         help="只处理指定分组的录像。省略时处理片单中的全部分组。")
     parser.add_argument("--clip", action="append",
                         help="按片段编号选择原片。选择多个片段时可重复使用此选项。")
+    parser.add_argument("--half-distance", action="store_true",
+                        help="另存平移减半的 .half.txt 轨迹，用于检验模型对位移幅度的响应。")
     parser.add_argument("--ffmpeg", default="ffmpeg",
                         help="指定 FFmpeg 可执行文件的路径，默认使用系统搜索路径中的 ffmpeg。")
     args = parser.parse_args()
-    with args.splits.open(encoding="utf-8-sig", newline="") as handle:
+    video = read_toml(args.recipe)["video"]
+    splits_path = args.splits or (args.recipe.parent / video["splits"] if "splits" in video
+                                  else ROOT / "reference/splits.csv")
+    with splits_path.open(encoding="utf-8-sig", newline="") as handle:
         rows = [r for r in csv.DictReader(handle) if not args.split or r["split"] == args.split]
     if args.clip:
         chosen = set(args.clip)
@@ -93,13 +102,15 @@ def main():
     if destination.exists():
         parser.error("输出目录已存在，请为本次选择另取目录名。")
     destination.parent.mkdir(parents=True, exist_ok=True)
-    video = read_toml(args.recipe)["video"]
     with tempfile.TemporaryDirectory(dir=destination.parent) as temp:
         work = Path(temp) / "prepared"
         work.mkdir()
         splits = {}
         for row in rows:
             sample = prepare_clip(row, args.raw, work, video, args.ffmpeg)
+            if args.half_distance:
+                poses = read_camera_rows(work / sample["control_file_path"])
+                save_camera_rows(work / (row["clip"] + ".half.txt"), half_distance(poses), precision=14)
             splits.setdefault(row["split"], []).append(sample)
         for name, records in splits.items():
             (work / f"{name}.json").write_text(json.dumps(records, ensure_ascii=False, indent=2) + "\n",

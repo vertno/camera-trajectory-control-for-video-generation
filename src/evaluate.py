@@ -38,8 +38,8 @@ def estimate_video(video, vggt, weights, indices, spec, ffmpeg):
         with torch.autocast("cuda", dtype=torch.bfloat16):
             tokens, _ = model.aggregator(frames)
         pose = model.camera_head(tokens)[-1]
-        extrinsics, _ = pose_encoding_to_extri_intri(pose, frames.shape[-2:])
-    return extrinsics[0].float().cpu().numpy()
+        extrinsics, intrinsics = pose_encoding_to_extri_intri(pose, frames.shape[-2:])
+    return extrinsics[0].float().cpu().numpy(), intrinsics[0].float().cpu().numpy()
 
 
 def main():
@@ -57,6 +57,7 @@ def main():
                         help="指定与 VGGT 源码配套的 model.pt 权重文件。")
     parser.add_argument("--save-w2c", type=Path,
                         help="将从视频估计的位姿矩阵另存为新的 NPY 文件，以便在 CPU 上复算。")
+    parser.add_argument("--save-intrinsics", type=Path, help="保存每帧估计的内参，供 motion.py 抵消转向。")
     parser.add_argument("--recipe", type=Path, default=DEFAULT_RECIPE,
                         help="从指定的 TOML 文件读取视频尺寸和取样帧数，默认使用 reference/experiment.toml。")
     parser.add_argument("--frames", type=int,
@@ -73,18 +74,21 @@ def main():
     if args.video:
         if not args.vggt or not args.weights:
             parser.error("从视频估姿需要同时指定 --vggt 与 --weights。")
-        if args.save_w2c and args.save_w2c.exists():
-            parser.error("位姿输出已存在，请另取文件名。")
-        estimated = estimate_video(args.video, args.vggt, args.weights, indices, recipe["video"], args.ffmpeg)
+        outputs = [p.resolve() for p in (args.save_w2c, args.save_intrinsics) if p]
+        if len(set(outputs)) != len(outputs) or any(p.exists() for p in outputs):
+            parser.error("请为位姿和内参分别指定尚不存在的文件。")
+        estimated, intrinsics = estimate_video(args.video, args.vggt, args.weights, indices, recipe["video"], args.ffmpeg)
     else:
-        if args.save_w2c:
-            parser.error("--save-w2c 只在从视频重新估姿时使用。")
+        if args.save_w2c or args.save_intrinsics:
+            parser.error("只有从视频重新估姿时可以另存位姿和内参。")
         estimated = np.load(args.w2c, allow_pickle=False)
+        intrinsics = None
     result = compare(rows[indices, 7:].reshape(-1, 3, 4), estimated)
-    if args.save_w2c:
-        args.save_w2c.parent.mkdir(parents=True, exist_ok=True)
-        with args.save_w2c.open("xb") as handle:
-            np.save(handle, estimated, allow_pickle=False)
+    for path, matrix in ((args.save_w2c, estimated), (args.save_intrinsics, intrinsics)):
+        if path:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            with path.open("xb") as handle:
+                np.save(handle, matrix, allow_pickle=False)
     print(json.dumps(result, ensure_ascii=False, indent=2, allow_nan=False))
 
 

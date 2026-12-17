@@ -1,0 +1,52 @@
+# 每条样本的场景描述已经写入同目录的 CSV，生成时按首帧的文件名查找。
+[video]
+splits = "sekai360.csv"
+width = 1024
+height = 576
+frames = 121
+fps = 24
+source_fps = 30
+encoding_threads = 2
+
+[train]
+seeds = [42]
+steps = 1080
+rank = 16
+alpha = 16
+target_modules = ["q", "k", "v", "ffn.0", "ffn.2"]
+learning_rate = 0.00005
+warmup_steps = 5
+weight_decay = 0.03
+adam_epsilon = 1e-8
+max_grad_norm = 0.05
+batch_size = 1
+gradient_accumulation = 1
+checkpoint_every = 360
+workers = 0
+world_size = 1
+text_drop_ratio = 0.0
+
+[variants.backbone_lora]
+# 使用原始相机模块，仅训练主干 LoRA。所有参数沿用上面的设置。
+
+[variants.control_adapter]
+learning_rate = 0.000005
+warmup_steps = 12
+temporal_weight = 0.3
+
+[variants.staged]
+# 两个进程各读一段视频，合计每轮 180 次同步更新。
+world_size = 2
+steps = 540
+checkpoint_every = 180
+workers = 2
+
+[inference]
+seed = 101
+steps = 30
+guidance = 6.0
+shift = 5.0
+negative_prompt = ""
+
+[evaluation]
+frames = 41

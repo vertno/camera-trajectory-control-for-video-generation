@@ -1,4 +1,6 @@
-# 运行指南
+# 早期航拍实验的运行指南
+
+本文使用 `reference/experiment.toml` 和两份 240 步的 LoRA。要运行 360 段实验，请使用[步行与航拍实验指南](sekai360.md)。
 
 数据准备、LoRA 训练、视频生成和轨迹评分各有独立入口。只复核已有的实验结果时，在仓库根目录运行 `python src/summarize.py` 即可。使用随仓库提供的适配器生成视频，需要另外准备 Wan 基座、VideoX-Fun 源码、首帧和轨迹。自行训练时还需要训练录像。以下示例使用 Linux shell，所有相对路径都从仓库根目录算起。
 
@@ -18,10 +20,10 @@
 
 ## 获取本项目的 LoRA 权重
 
-`results/adapters/` 内的两份权重分别来自训练种子 13 和 42，都是各自第 240 步的最终结果。每个文件的大小为 137,676,560 字节（约 131.3 MiB）。安装 Git LFS 后克隆仓库，Git 会同时取回这些权重。若先前克隆时跳过了大文件下载，在仓库根目录运行下面的命令即可补齐。[种子 13 的适配器](../results/adapters/wan22-camera-s13-240.safetensors) · [种子 42 的适配器](../results/adapters/wan22-camera-s42-240.safetensors) · [SHA-256 校验清单](../results/adapters.csv) · [Git LFS](https://git-lfs.com/)
+本轮使用的两份权重分别来自训练种子 13 和 42，都是各自第 240 步的最终结果。每个文件的大小为 137,676,560 字节（约 131.3 MiB）。若克隆时跳过了大文件下载，在仓库根目录运行下面的命令即可单独取回这两份文件。[种子 13 的适配器](../results/adapters/wan22-camera-s13-240.safetensors) · [种子 42 的适配器](../results/adapters/wan22-camera-s42-240.safetensors) · [SHA-256 校验清单](../results/adapters.csv) · [Git LFS](https://git-lfs.com/)
 
 ```bash
-git lfs pull
+git lfs pull --include="results/adapters/wan22-camera-s*-240.safetensors"
 ```
 
 ## 外部资源

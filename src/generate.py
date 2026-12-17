@@ -1,5 +1,6 @@
-"""根据首帧、文字提示和逐帧相机轨迹生成视频。可选加载 LoRA 适配器，以便与基座生成的结果比较。"""
+"""根据首帧、文字提示和逐帧相机轨迹生成视频。可单独或同时加载主干 LoRA 和相机模块。"""
 import argparse
+import csv
 import os
 import random
 import subprocess
@@ -10,11 +11,24 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 
+from adapters import check_pair, install_camera
 from camera import read_camera_rows
 from settings import DEFAULT_RECIPE, ROOT, read_toml
 
 
-def build_pipeline(videox, model, adapter, device, offload, shift):
+def scene_prompt(args, video):
+    if args.prompt is not None:
+        return args.prompt
+    if "splits" not in video:
+        return video["prompt"]
+    with (args.recipe.parent / video["splits"]).open(encoding="utf-8-sig", newline="") as handle:
+        matches = [r["prompt"] for r in csv.DictReader(handle) if r["clip"] == args.first.stem]
+    if len(matches) != 1 or not matches[0].strip():
+        raise ValueError("无法按首帧文件名找到唯一的场景描述，请用 --prompt 指定。")
+    return matches[0]
+
+
+def build_pipeline(videox, model, adapter, device, offload, shift, camera=None):
     import torch
     from diffusers import FlowMatchEulerDiscreteScheduler
     from omegaconf import OmegaConf
@@ -23,6 +37,7 @@ def build_pipeline(videox, model, adapter, device, offload, shift):
     from videox_fun.pipeline import Wan2_2FunControlPipeline
     from videox_fun.utils import apply_gpu_memory_mode, filter_kwargs, merge_lora
 
+    check_pair(adapter, camera)
     config_path = read_toml(ROOT / "reference/sources.toml")["videox"]["config"]
     cfg = OmegaConf.to_container(OmegaConf.load(videox / config_path))
     t, v, c = (cfg[k] for k in ("transformer_additional_kwargs", "vae_kwargs", "text_encoder_kwargs"))
@@ -51,6 +66,8 @@ def build_pipeline(videox, model, adapter, device, offload, shift):
                 if n not in modules or a[0] != b[1] or tuple(modules[n].weight.shape) != (b[0], a[1]):
                     raise ValueError(f"适配器与基座中的层不匹配：{n}")
         pipe = merge_lora(pipe, str(adapter), 1.0, device=device, dtype=dtype, transformer_only=True)
+    if camera:
+        install_camera(pipe.transformer, camera)
     return pipe
 
 
@@ -70,7 +87,9 @@ def render(args, recipe):
     if len(read_camera_rows(args.pose)) != count:
         raise ValueError(f"轨迹长度应为 {count} 帧。")
     device = torch.device("cuda:0")
-    pipe = build_pipeline(args.videox, args.model, args.adapter, device, args.cpu_offload, settings["shift"])
+    prompt = scene_prompt(args, v)
+    pipe = build_pipeline(args.videox, args.model, args.adapter, device, args.cpu_offload, settings["shift"],
+                          camera=args.camera)
     seed = settings["seed"] if args.seed is None else args.seed
     random.seed(seed)
     np.random.seed(seed)
@@ -84,7 +103,7 @@ def render(args, recipe):
     if mask[:, :, :1].any() or not (mask[:, :, 1:] == 255).all():
         raise ValueError("当前上游的掩码没有只保留首帧，请检查版本。")
     with torch.no_grad():
-        video = pipe(v["prompt"] if args.prompt is None else args.prompt, num_frames=count, height=height, width=width,
+        video = pipe(prompt, num_frames=count, height=height, width=width,
                      negative_prompt=settings["negative_prompt"], generator=torch.Generator(device=device).manual_seed(seed),
                      guidance_scale=settings["guidance"], num_inference_steps=steps, control_video=None,
                      control_camera_video=control, ref_image=None, video=initial, mask_video=mask, shift=settings["shift"]).videos
@@ -107,7 +126,8 @@ def main():
     parser.add_argument("--out", type=Path, required=True,
                         help="将生成的视频保存到指定的新 MP4 文件。")
     parser.add_argument("--adapter", type=Path,
-                        help="加载原生 PEFT 格式的 LoRA 权重文件。省略时使用基座生成视频。")
+                        help="以强度 1.0 合入主干 LoRA。分阶段训练的 LoRA 还需指定 --camera。")
+    parser.add_argument("--camera", type=Path, help="用六个训练后的张量完整替换相机模块。可单独使用。")
     parser.add_argument("--recipe", type=Path, default=DEFAULT_RECIPE,
                         help="从指定的 TOML 文件读取视频尺寸和去噪参数，默认使用 reference/experiment.toml。")
     parser.add_argument("--prompt",

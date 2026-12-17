@@ -4,6 +4,8 @@ repository = "https://huggingface.co/datasets/Lixsp11/Sekai"
 revision = "3cf08273b01fa2f6c7019f523c9383caf0583ffc"
 archive = "sekai-game-drone.zip"
 member_directory = "sekai-game-drone"
+walking_parts = ["sekai-game-walking.zip.part_aa", "sekai-game-walking.zip.part_ab"]
+walking_directory = "sekai-game-walking"
 project = "https://github.com/Lixsp11/sekai-codebase"
 paper = "https://arxiv.org/abs/2506.15675"
 license = "https://github.com/Lixsp11/sekai-codebase/blob/main/LICENSE"
@@ -13,6 +15,8 @@ repository = "https://github.com/aigc-apps/VideoX-Fun"
 revision = "7db4beaa19cd70ea4a5eca7d3740c711599bd10a"
 trainer = "scripts/wan2.2_fun/train_control_lora.py"
 trainer_sha256 = "bb241fbc05fa494fdde0a0d194046b3b448ec375827f75a3096c0a8e42080525"
+camera_trainer = "scripts/wan2.2_fun/train_control.py"
+camera_trainer_sha256 = "687213052e52f6e2cc7d775d149e0e1760f45e61d914f9c9fe94062f8302cf23"
 config = "config/wan2.2/wan_civitai_5b.yaml"
 
 [wan]
@@ -28,3 +32,18 @@ weights_revision = "860abec7937da0a4c03c41d3c269c366e82abdf9"
 weights_file = "model.pt"
 weights_sha256 = "d15bf50a8615c8225ed48b51ea5cac673d82442ec0309036df555a053253afe0"
 license = "https://huggingface.co/facebook/VGGT-1B/blob/860abec7937da0a4c03c41d3c269c366e82abdf9/README.md"
+
+[captions]
+repository = "https://huggingface.co/Qwen/Qwen2.5-VL-3B-Instruct"
+instruction = "Describe this landscape in two short, factual English sentences, about 35 words in total. Describe visible terrain, distinctive objects, their relative positions, and the weather or light. Stick to the visible scene. Omit camera, viewpoint, movements, actions, names, speculation, and phrases about the image. Begin directly with the landscape or objects."
+max_new_tokens = 90
+do_sample = false
+
+[consistency]
+repository = "https://github.com/Hongyang-Du/VideoGPA"
+scorer = "https://github.com/Hongyang-Du/VideoGPA/blob/91356baa923e2f6f6991e3f3377fa1b60cc441da/replicate_scorer.py"
+depth_model = "https://huggingface.co/depth-anything/DA3-LARGE"
+frames = 10
+descriptor = "lightglue"
+confidence_threshold = 0
+da3_sha256 = "eaf2ae06df55889ad23eb245c82e2dd2a30c0cbf7e3d873a118fa5ed27a3e421"

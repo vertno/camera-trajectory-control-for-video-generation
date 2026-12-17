@@ -45,10 +45,20 @@ def sekai_rows(npz, indices):
     return np.column_stack((np.arange(len(indices)), np.tile([fx, fy, cx, cy, 0, 0], (len(indices), 1)), w2c))
 
 
-def save_camera_rows(path, rows):
+def half_distance(rows):
+    """将世界坐标中的相机中心移到它与起点的中点，保持内参和朝向不变。"""
+    result = rows.astype(np.float64, copy=True)
+    extrinsics = result[:, 7:].reshape(-1, 3, 4)
+    rotation = extrinsics[:, :, :3]
+    centers = -np.linalg.solve(rotation, extrinsics[:, :, 3:])
+    extrinsics[:, :, 3:] = -rotation @ ((centers + centers[:1]) / 2)
+    return result
+
+
+def save_camera_rows(path, rows, precision=11):
     with path.open("w", encoding="ascii", newline="\n") as handle:
         handle.write("\n")  # 上游读取器把第一行当作表头跳过。
-        np.savetxt(handle, rows, fmt=["%d"] + ["%.11g"] * 18)
+        np.savetxt(handle, rows, fmt=["%d"] + [f"%.{precision}g"] * 18)
 
 
 def read_camera_rows(path):
